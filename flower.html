@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Still Becoming · a flower</title>
+<meta name="claude:search" content="A single generative flower drawn in fine coloured points on black, slowly turning, grown again from the code printed on its paper drawing. A visitor scans the dots on their print and their own flower opens on the phone.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#e9e6df;font:15px/1.5 "Inter",system-ui,sans-serif;overflow:hidden}
+#c,#tl{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#v{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#t{position:fixed;left:0;right:0;bottom:0;padding:20px 22px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000 60%);pointer-events:none}
+#t h1{font-weight:400;font-size:22px;line-height:1.15;margin:0 0 6px;letter-spacing:.01em}
+#t p{margin:0;color:#a9a59c;font-size:14px;max-width:34em}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#a9a59c}
+#k{position:fixed;top:calc(14px + env(safe-area-inset-top));inset-inline:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#k button{font:inherit;font-size:14px;min-height:44px;min-width:44px;padding:0 16px;border-radius:22px;border:1px solid #3a3833;background:rgba(0,0,0,.55);color:#e9e6df;cursor:pointer}
+#k button:focus-visible{outline:2px solid #e9e6df;outline-offset:2px}
+#k button[aria-pressed=true]{background:#e9e6df;color:#000}
+#note{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(20,20,18,.9);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+#note.on{opacity:1}
+#big{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translateX(-50%);font:inherit;font-size:16px;min-height:50px;padding:0 26px;border:1px solid #e9e6df;background:#e9e6df;color:#000;cursor:pointer;border-radius:25px}
+#big:focus-visible{outline:2px solid #e9e6df;outline-offset:3px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="msg">Growing the flower…</div>
+<canvas id="v"></canvas>
+<div id="t" hidden><h1 id="h"></h1><p id="b"></p></div>
+<nav id="k" hidden><button id="play" type="button"></button><button id="share" type="button"></button><button id="field" type="button"></button><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></nav>
+<button id="big" type="button" hidden></button>
+<div id="note" role="status" aria-live="polite"></div>
+<canvas id="c"></canvas><canvas id="tl"></canvas>
+<script src="js/core.js"></script>
+<script src="js/voice-analysis.js"></script>
+<script src="js/identity.js"></script>
+<script src="js/flower.js?v=r16s"></script>
+<script src="js/transform.js?v=r14a"></script>
+<script src="js/people.js"></script>
+<script src="js/render.js?v=r16s"></script>
+<script src="js/app.js"></script>
+<script src="js/sb-record.js"></script>
+<script src="js/life.js"></script>
+<script src="js/roots4.js"></script>
+<script>window.SB = window.SB || {}; SB.esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); SB.icon = SB.icon || (() => "");</script>
+<script src="data/sb-mappings.js"></script>
+<script src="js/sb-mapping.js"></script>
+<script src="js/sb-morph.js?v=r16s"></script>
+<script src="js/sb-flowercode.js?v=r14h"></script>
+<script>
+{
+  /* Still Becoming · one flower, grown again from its code (js/sb-flowercode.js). The flower is in the link; its whole
+     piece, when the flower site keeps it, is beside this page in pieces/<id>. The kind of each moment stays in the numbers
+     and is never shown.
+     R16s (Hadar 2026-12-29): as after the conversation, the flower grows through its life as a time-lapse while its own
+     piece plays, the two on one clock. Opened from the scan page (?go=1) it starts by itself, because the tap that started
+     the scan opened the sound there; opened from a link, one tap starts it. From here: share it, or see the field. */
+  const he = /^he\b/.test(navigator.language || '');
+  const T = he ? { h: 'הפרח שלך', b: 'נבנה מחדש מהנקודות של הציור שלך. כל נקודה בו באה מהשיחה: מהקול שלך, מהשם שלך ומהרגעים שסיפרת.', hf: 'פרח בשדה', bf: 'כל נקודה בו באה משיחה עם אדם אחד: מהקול, מהשם ומהרגעים שסיפר.', bad: 'הציור הזה לא נקרא. נסו לסרוק אותו שוב, כולו, באור טוב.', none: 'כאן ייפתח פרח כשסורקים ציור של Still Becoming.', grow: 'לראות אותו גדל', again: 'שוב', stop: 'לעצור', share: 'לשתף', field: 'השדה', copied: 'הקישור לפרח הועתק', nocopy: 'אפשר להעתיק את הכתובת מהדפדפן', nosound: 'הצליל לא נפתח בדפדפן הזה', silent: 'למוזיקה של הפרח הזה אין עותק כאן' }
+    : { h: 'Your flower', b: 'Grown again from the dots of your drawing. Every point in it came from the conversation: your voice, your name, the moments you told.', hf: 'A flower in the field', bf: 'Every point in it came from one person’s conversation: their voice, their name, the moments they told.', bad: 'This drawing could not be read. Try scanning all of it again, in good light.', none: 'A flower opens here when you scan a Still Becoming drawing.', grow: 'Watch it grow', again: 'Again', stop: 'Stop', share: 'Share', field: 'The field', copied: 'Link to the flower copied', nocopy: 'Copy the address from the browser', nosound: 'Sound could not start in this browser', silent: 'No copy of this flower’s music is kept here' };
+  if (he) document.documentElement.dir = 'rtl', document.documentElement.lang = 'he';
+  const SET = (/^[a-z0-9-]{1,24}$/.exec(new URLSearchParams(location.search).get('set') || '') || [''])[0], SETDIR = SET ? SET + '/' : '', SETQ = SET ? '&set=' + SET : '';   /* a named set of flowers kept in its own folder (the fictional test set: scan-test) */
+  const $ = i => document.getElementById(i), msg = $('msg'), cv = $('v'), Q = new URLSearchParams(location.search), GO = Q.has('go'), FROM_FIELD = Q.get('from') === 'field';
+  function grow(f) {
+    const r4 = (SB.mapping && SB.mapping.choice('acoustics-roots') === 'frame-growth') ? null : (f.rootF ? (() => { const rec = rootsRecord(f.rootF, 'participant recording', ''); return { imported: rec.imported }; })() : null);
+    const imp = r4 ? r4.imported : null, { G } = makeIdentity(f.arch, f.seed, f.voice, f.mode, imp);
+    // 2026-12-29: the approved new forms (R16a), as in the experience at its default share (the code does not carry the share)
+    const PM = SB.morph && SB.morph.forIdentity ? SB.morph.forIdentity(G, f.voice, imp, f.newForm != null ? f.newForm : .5) : null, P = PM || build(G, f.voice, imp);
+    stretchDevelopment(P, f.age); genUnits(P, 1); const res = resolve(P, f.events, app.mapping); return { P, res };
+  }
+  /* sound: the scan page's AudioContext when this page opens inside it (already allowed to play), else one made on the first tap */
+  let AC = null; try { if (parent !== window && parent.SB_AC) AC = parent.SB_AC; } catch (e) {}
+  const ac = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
+  /* the opening of its own piece, from the notes in the code, on a soft piano made here (used only when no whole piece is kept) */
+  function playNotes(N, dest) {
+    const A = ac(), t0 = A.currentTime + .1, lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.connect(dest);
+    let end = 0;
+    for (const [t, m, v, d] of N) {
+      const f = 440 * 2 ** ((m - 69) / 12), a = (v / 127) ** 1.6 * .32, s = t0 + t, len = Math.max(.4, d + .8);
+      for (const [mul, typ, g] of [[1, 'triangle', 1], [2, 'sine', .35], [3, 'sine', .12]]) {
+        const o = A.createOscillator(), e = A.createGain(); o.type = typ; o.frequency.value = f * mul; o.detune.value = (mul - 1) * 3;
+        e.gain.setValueAtTime(0, s); e.gain.linearRampToValueAtTime(a * g, s + .008); e.gain.exponentialRampToValueAtTime(a * g * .35, s + .25); e.gain.exponentialRampToValueAtTime(.0001, s + len);
+        o.connect(e); e.connect(lp); o.start(s); o.stop(s + len + .05);
+      }
+      end = Math.max(end, t + d + .8);
+    }
+    return end;
+  }
+  function start() {
+    const code = (location.hash || '').slice(1);
+    if (!code) { msg.textContent = T.none; return; }
+    let f; try { f = SB.flowerCode.decode(code); } catch (e) { msg.textContent = T.bad; return; }
+    const { P, res } = withSnapshot(f.snap, () => grow(f));
+    msg.remove(); $('h').textContent = FROM_FIELD ? T.hf : T.h; $('b').textContent = FROM_FIELD ? T.bf : T.b; $('t').hidden = false; $('k').hidden = false;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, t00 = performance.now();
+    let R = null, yaw = .4, pitch = .12, zoom = .9, last = t00, S = null, Sage = -1;
+    const pts = new Map();
+    const fit = () => { const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); R = new Raster(cv.getContext('2d')); };
+    fit(); addEventListener('resize', fit);
+    // one finger turns it (and tilts a little), two fingers pinch to zoom, the wheel zooms too
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    let g0 = null;
+    cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); g0 = pts.size === 2 ? { d: dist(), z: zoom } : { x: e.clientX, y: e.clientY, yaw, pitch }; });
+    cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && g0 && g0.d) zoom = Math.max(.5, Math.min(6, g0.z * dist() / g0.d)); else if (pts.size === 1 && g0 && g0.x != null) { yaw = g0.yaw + (e.clientX - g0.x) * .01; pitch = Math.max(-.6, Math.min(.8, g0.pitch + (e.clientY - g0.y) * .005)); } });
+    const up = e => { pts.delete(e.pointerId); g0 = pts.size === 1 ? (() => { const p = [...pts.values()][0]; return { x: p.x, y: p.y, yaw, pitch }; })() : null; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(.5, Math.min(6, zoom * Math.exp(-e.deltaY * .0015))); }, { passive: false });
+    $('zin').addEventListener('click', () => zoom = Math.min(6, zoom * 1.35)); $('zout').addEventListener('click', () => zoom = Math.max(.5, zoom / 1.35));
+    // share: the link itself is the flower (without the scan's start flag)
+    const link = () => location.href.replace(/\?[^#]*/, SET ? '?set=' + SET : '');
+    $('share').textContent = T.share; $('share').addEventListener('click', async () => { const u = link(); try { if (navigator.share) { await navigator.share({ title: 'Still Becoming', url: u }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(u); note(T.copied); } catch (e) { note(T.nocopy); } });
+    $('field').textContent = T.field; $('field').addEventListener('click', () => { stop(); location.href = 'field.html' + (SET ? '?set=' + SET : ''); });
+
+    /* the time-lapse and its piece, on one clock: the flower's age follows the music from 0 to its age now */
+    const notes = f.notes || []; let buf = null, bufP = null;
+    if (f.piece && !/(^|\.)claude\.ai$/.test(location.hostname)) bufP = (async () => { for (const x of [f.piece.ext, 'mp3']) { const r = await fetch(SETDIR + 'pieces/' + f.piece.id + '.' + x).catch(() => null); if (r && r.ok) return r.arrayBuffer(); } throw new Error('no copy'); })()   /* a host that will not serve .m4a keeps an .mp3 copy */
+      .then(ab => new Promise((ok, no) => ac().decodeAudioData(ab, ok, no))).then(b => (buf = b)).catch(e => { console.warn('piece', e); return null; });
+    let tl = null, out = null, srcN = null;
+    function stop() { if (out && AC) { out.gain.cancelScheduledValues(AC.currentTime); out.gain.setTargetAtTime(0, AC.currentTime, .08); } try { srcN && srcN.stop(AC.currentTime + .4); } catch (e) {} srcN = null; out = null; tl = null; setPlay(); }
+    async function play() {
+      stop(); let A; try { A = ac(); if (A.state !== 'running') await A.resume(); } catch (e) { note(T.nosound); }
+      if (bufP && !buf) await bufP;
+      let D = 14;
+      if (A && A.state === 'running') {
+        out = A.createGain(); out.gain.value = .9; out.connect(A.destination);
+        if (buf) { srcN = A.createBufferSource(); srcN.buffer = buf; srcN.connect(out); srcN.start(A.currentTime + .05); D = buf.duration; }
+        else if (notes.length) D = Math.max(8, playNotes(notes, out));
+        else note(T.silent);
+      }
+      tl = { t0: performance.now(), D: Math.max(6, D) }; setPlay(); $('big').hidden = true;
+    }
+    const setPlay = () => { $('play').textContent = tl ? T.stop : T.again; $('play').setAttribute('aria-pressed', tl ? 'true' : 'false'); };
+    $('play').addEventListener('click', () => tl ? stop() : play());
+    $('big').textContent = T.grow; $('big').addEventListener('click', play); setPlay();
+    let autoTried = false;
+    if (GO && AC) { autoTried = true; play(); } else $('big').hidden = false;   // opened from a link: the grown flower, and one tap to watch it grow
+    const frame = now => {
+      const dt = Math.min(.1, (now - last) / 1000); last = now; if (!pts.size && !still) yaw += dt * .2;
+      let age = f.age;
+      if (tl) { const k = Math.min(1, (now - tl.t0) / 1000 / tl.D); age = f.age * k; if (k >= 1) { tl = null; setPlay(); } }
+      if (Math.abs(age - Sage) > .02) { S = devStates(P, res, age, f.snap); Sage = age; }
+      const C = makeCam({ x: 0, y: 0, w: cv.width, h: cv.height * .86 }, P, { zoom, yaw, pitch, panx: 0, pany: 0 });
+      R.clear([0, 0, 0]); drawPlant(P, S, C, R, { mode: 'single', us: 1.1, dens: 1 }); R.put();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  let nt = 0; function note(t) { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(nt); nt = setTimeout(() => n.classList.remove('on'), 2400); }
+  addEventListener('hashchange', () => location.reload());
+  try { start(); } catch (e) { msg.textContent = T.bad; console.error(e); }
+}
+</script>
+</body>
+</html>

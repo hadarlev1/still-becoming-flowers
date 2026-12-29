@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Still Becoming · Scan a flower (test)</title>
+<!-- Phone page: point the camera at a printed Still Becoming flower (or the same drawing on a screen). The drawing's own
+     dots are the identifier (js/sb-scan.js, OpenCV.js). It reads registry.json next to it: anonymous ids, image features
+     and links only. A flower is opened only when the recogniser is sure; otherwise it keeps looking.
+     R16s (Hadar 2026-12-29): a live scan, no photo step. The dots the recogniser reads light up over the camera picture,
+     the ones that agree with a registered flower grow brighter, and on a sure match the flower opens in place (no
+     "found it" screen) with its music: the tap that starts the scan also opens the sound, so the music can start by itself. -->
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#e9e6df;font:15px/1.5 "Newsreader",Georgia,serif;overflow:hidden}
+#view,#dots{position:fixed;inset:0;width:100%;height:100%}
+#view{object-fit:cover;opacity:.55;filter:grayscale(1) contrast(1.1);transition:opacity .9s}
+#dots{pointer-events:none}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:22px 24px calc(26px + env(safe-area-inset-bottom));text-align:center;transition:opacity .6s;background:linear-gradient(transparent,rgba(0,0,0,.7) 40%)}
+#say{font-size:22px;line-height:1.25;margin:0 auto 6px;max-width:20em;text-wrap:balance}
+#sub{color:#b4b0a6;margin:0 auto 18px;max-width:26em;font-size:15px;text-wrap:pretty}
+button{font:inherit;font-size:15px;min-height:48px;padding:0 24px;border:1px solid #e9e6df;background:#e9e6df;color:#000;cursor:pointer}
+button:focus-visible,label.q:focus-within{outline:2px solid #e9e6df;outline-offset:3px}
+label.q{display:inline-block;margin-top:14px;color:#a9a59c;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+[hidden]{display:none!important}
+#seed{width:7px;height:7px;border-radius:50%;background:#e9e6df;margin:0 auto 18px;animation:b 1.8s ease-in-out infinite}
+@keyframes b{50%{transform:scale(1.8);opacity:.5}}
+#fl{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;opacity:0;transition:opacity 1.2s}
+#fl.on{opacity:1}
+</style>
+</head>
+<body>
+<video id="view" playsinline muted hidden></video>
+<canvas id="dots"></canvas>
+<div id="ui">
+  <div id="seed"></div>
+  <p id="say">Find your flower</p>
+  <p id="sub">loading</p>
+  <button id="go" type="button" hidden>Scan your flower</button>
+  <div><label class="q" id="photo" hidden><span>No camera? Choose a photo</span><input id="file" type="file" accept="image/*" hidden></label></div>
+  <p style="margin:16px 0 0;font:12px ui-monospace,Menlo,monospace;opacity:.6"><a href="prints.html" style="color:inherit">test prints</a> · <a href="field.html" style="color:inherit">the field</a></p>
+</div>
+<script src="js/sb-scan.js?v=r16s"></script>
+<script>
+(async () => {
+  const SET = (/^[a-z0-9-]{1,24}$/.exec(new URLSearchParams(location.search).get('set') || '') || [''])[0], SETDIR = SET ? SET + '/' : '', SETQ = SET ? '&set=' + SET : '';   /* a named set of flowers kept in its own folder (the fictional test set: scan-test) */
+  const he = /^he/.test(navigator.language || '');
+  const T = he ? { find: 'למצוא את הפרח שלך', load: 'טוען', ready: 'כוונו את המצלמה אל הציור של הפרח.', go: 'לסרוק את הפרח', photo: 'אין מצלמה? לבחור תמונה',
+      look: 'קורא את הנקודות', hold: 'הפרח כולו במסך, והטלפון יציב.', near: 'עוד רגע', closer: 'נסו להתקרב קצת, באור טוב.', none: 'עוד לא מזהה פרח רשום.',
+      noCam: 'אין כאן גישה למצלמה. אם הדף נפתח בתוך אפליקציה, פתחו אותו בספארי או בכרום. אם רק אישרתם מצלמה, לחצו שוב.', err: 'משהו לא נטען. נסו שוב מאוחר יותר.', noLink: 'הפרח זוהה, אבל לא שותף לו דף.' }
+    : { find: 'Find your flower', load: 'loading', ready: 'Point the camera at the drawing of your flower.', go: 'Scan your flower', photo: 'No camera? Choose a photo',
+      look: 'Reading the dots', hold: 'The whole flower on the screen, the phone held still.', near: 'Almost', closer: 'Come a little closer, in good light.', none: 'No registered flower recognised yet.',
+      noCam: 'The camera is not available here. If this opened inside an app, open it in Safari or Chrome. If you just allowed the camera, tap again.', err: 'Something did not load. Please try again later.', noLink: 'The flower was recognised, but no page was shared for it.' };
+  if (he) { document.documentElement.lang = 'he'; document.documentElement.dir = 'rtl'; }
+  const $ = id => document.getElementById(id), say = (a, b) => { $('say').textContent = a; $('sub').textContent = b || ''; };
+  say(T.find, T.load); $('go').textContent = T.go; $('photo').querySelector('span').textContent = T.photo;
+  try { await SB.scan.ready(); const J = await (await fetch(SETDIR + 'registry.json', { cache: 'no-store' })).json(); await SB.scan.fromJSON(J); }
+  catch (e) { console.error(e); $('seed').hidden = true; say(T.find, T.err); return; }
+  $('seed').hidden = true; say(T.find, T.ready); $('go').hidden = false; $('photo').hidden = false;
+
+  /* the dots layer: every point the recogniser read lights up and fades; the points that agree with a flower glow */
+  const cvs = $('dots'), ctx = cvs.getContext('2d'); let W = 0, H = 0, dpr = 1;
+  const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cvs.width = Math.round(innerWidth * dpr); H = cvs.height = Math.round(innerHeight * dpr); };
+  fit(); addEventListener('resize', fit);
+  let marks = [], glow = [], src = { w: 1, h: 1, cover: true }, ending = null;
+  const place = (u, v) => {   // source 0-1 → screen, as object-fit: cover (video) or contain (photo) shows it
+    const s = src.cover ? Math.max(W / src.w, H / src.h) : Math.min(W / src.w, H / src.h), ox = (W - src.w * s) / 2, oy = (H - src.h * s) / 2; return [ox + u * src.w * s, oy + v * src.h * s]; };
+  function show(R, now) {
+    const d = R.dots || []; for (let i = 0; i < d.length; i += 2) { const [x, y] = place(d[i], d[i + 1]); marks.push({ x, y, t: now, r: (.7 + Math.random() * .9) * dpr }); }
+    if (marks.length > 3000) marks.splice(0, marks.length - 3000);
+    const k = Math.min(1, (R.score || 0) / SB.scan.settings.MIN_INLIERS);
+    glow = (R.hits || []).map(([u, v]) => { const [x, y] = place(u, v); return { x, y, k }; });
+  }
+  function frame(now) {
+    ctx.clearRect(0, 0, W, H);
+    for (const m of marks) { const a = 1 - (now - m.t) / 1000; if (a <= 0) continue; ctx.fillStyle = `rgba(233,230,223,${(.75 * a).toFixed(3)})`; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.283); ctx.fill(); }
+    marks = marks.filter(m => now - m.t < 1000);
+    const E = ending ? Math.min(1, (now - ending.t) / 1400) : 0;
+    for (const g of glow) {
+      const k = ending ? 1 : g.k, r = (.9 + .9 * k + .8 * E) * dpr, x = ending ? g.x + (W / 2 - g.x) * E * E * .8 : g.x, y = ending ? g.y + (H * .45 - g.y) * E * E * .8 : g.y, al = (.5 + .5 * k) * (1 - E * .8);
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r * 4); gr.addColorStop(0, `rgba(255,240,205,${(al * .35).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,240,205,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r * 4, 0, 6.283); ctx.fill();
+      ctx.fillStyle = `rgba(255,248,232,${al.toFixed(3)})`; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+    }
+    if (!ending || E < 1) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+  }
+  requestAnimationFrame(frame);
+
+  /* sound: the tap that starts the scan also opens one AudioContext, kept for the flower page that opens in place */
+  const unlock = () => { try { const AC = window.SB_AC = window.SB_AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); } catch (e) {} };
+
+  let stream = null, tries = 0;
+  const safe = link => link && (/^https:\/\//.test(link) || /^[\w.-]+\.html(#[\w~.-]*)?$/.test(link));
+  const open = R => {
+    const link = R.meta && R.meta.link;
+    if (!safe(link)) { say(T.find, T.noLink); return; }
+    ending = { t: performance.now() }; $('ui').style.opacity = 0; $('view').style.opacity = 0;
+    setTimeout(() => { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      const u = /^https:/.test(link) ? link : link.replace('.html#', '.html?go=1' + SETQ + '#');
+      const f = document.createElement('iframe'); f.id = 'fl'; f.allow = 'autoplay; clipboard-write; web-share'; f.title = 'Still Becoming'; f.src = u; document.body.appendChild(f);
+      f.addEventListener('load', () => requestAnimationFrame(() => f.classList.add('on')));
+    }, 1300);
+  };
+  /* a sure match is held for a moment so the dots it read can be seen lighting up, and the scan always shows for ~2 s */
+  let t0scan = 0;
+  const judge = R => { if (R.status === 'match') { const wait = Math.max(900, 2200 - (performance.now() - t0scan)); say(T.near, ''); setTimeout(() => open(R), wait); return true; }
+    const k = (R.score || 0) / SB.scan.settings.MIN_INLIERS; say(T.look, R.status === 'unsure' ? T.closer : k > .5 ? T.near : T.hold); return false; };
+  $('go').onclick = async () => {
+    unlock();
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+    catch (e) { console.warn(e); say(T.find, T.noCam); return; }   /* keep the button: a first refusal can be the permission prompt itself */
+    const v = $('view'); v.srcObject = stream; v.hidden = false; await v.play(); src = { w: v.videoWidth, h: v.videoHeight, cover: true }; $('go').hidden = true; $('photo').hidden = true; say(T.look, T.hold); t0scan = performance.now();
+    const loop = async () => { if (!stream || ending) return; const R = await SB.scan.identify(v); show(R, performance.now());
+      tries++; if (judge(R)) return; if (tries > 60 && R.status === 'none') say(T.none, T.closer); setTimeout(loop, 60); };
+    loop();
+  };
+  $('file').onchange = async e => { unlock(); const f = e.target.files[0]; if (!f) return; say(T.look, ''); const im = new Image(); im.src = URL.createObjectURL(f); await im.decode();
+    src = { w: im.naturalWidth, h: im.naturalHeight, cover: false }; t0scan = performance.now(); const R = await SB.scan.identify(im); show(R, performance.now()); if (!judge(R)) say(T.none, T.closer); };
+})();
+</script>
+</body>
+</html>
