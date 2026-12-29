@@ -120,6 +120,8 @@
   }
   function clear() { reg.refs.forEach(r => r.mat && r.mat.delete()); reg.refs.length = 0; }
 
+  const inv3 = m => { const [a, b, c, d, e, f, g, h, i] = m, A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, D = a * A + b * B + c * C; if (Math.abs(D) < 1e-12) return null;
+    return [A / D, -(b * i - c * h) / D, (b * f - c * e) / D, B / D, (a * i - c * g) / D, -(a * f - c * d) / D, C / D, -(a * h - b * g) / D, (a * e - b * d) / D]; };
   /* identify a photo / frame / screenshot */
   async function identify(src, opt) {
     await ready(); opt = opt || {}; const t0 = performance.now();
@@ -144,14 +146,19 @@
       c.good.forEach(([qi, ti], k) => { A[2 * k] = Q.xy[2 * qi]; A[2 * k + 1] = Q.xy[2 * qi + 1]; B[2 * k] = c.r.xy[2 * ti]; B[2 * k + 1] = c.r.xy[2 * ti + 1]; });
       const am = cv.matFromArray(c.good.length, 1, cv.CV_32FC2, A), bm = cv.matFromArray(c.good.length, 1, cv.CV_32FC2, B), mask = new cv.Mat();
       const H = cv.findHomography(am, bm, cv.RANSAC, S.RANSAC_PX, mask); let inl = 0; const hit = [];
-      if (!H.empty()) { for (let i = 0; i < mask.rows; i++) if (mask.data[i]) { inl++; hit.push(c.good[i][0]); } const h = H.data64F, det = h[0] * h[4] - h[1] * h[3]; if (!(Math.abs(det) > .02 && Math.abs(det) < 50)) inl = 0; }
-      [am, bm, mask, H].forEach(m => m.delete()); return { r: c.r, inl, m: c.good.length, hit: inl ? hit : [] };
+      let shape = null;
+      if (!H.empty()) { for (let i = 0; i < mask.rows; i++) if (mask.data[i]) { inl++; hit.push(c.good[i][0]); } const h = H.data64F, det = h[0] * h[4] - h[1] * h[3]; if (!(Math.abs(det) > .02 && Math.abs(det) < 50)) inl = 0;
+        // R16v (Hadar 2026-12-29: "understand where the flower is"): the registered flower's own points, carried into this
+        // picture by the inverse of the found perspective, so a page can light up the drawing itself rather than stray dots
+        if (inl >= 8) { const v = inv3(h); if (v) { const n = c.r.n, st = Math.max(1, Math.ceil(n / 420)); shape = [];
+          for (let i = 0; i < n; i += st) { const x = c.r.xy[2 * i], y = c.r.xy[2 * i + 1], w = v[6] * x + v[7] * y + v[8]; if (Math.abs(w) < 1e-9) continue; shape.push(toSrc((v[0] * x + v[1] * y + v[2]) / w, (v[3] * x + v[4] * y + v[5]) / w)); } } } }
+      [am, bm, mask, H].forEach(m => m.delete()); return { r: c.r, inl, m: c.good.length, hit: inl ? hit : [], shape: inl ? shape : null };
     }).sort((a, b) => b.inl - a.inl);
     const a = top[0] || { inl: 0 }, b = top[1] || { inl: 0 };
     const sure = a.inl >= S.MIN_INLIERS && a.inl >= S.RATIO * Math.max(1, b.inl);
     return { status: sure ? 'match' : (a.inl >= S.MIN_INLIERS ? 'unsure' : 'none'), id: sure ? a.r.id : null, meta: sure ? a.r.meta : null,
       score: a.inl, second: b.inl, best: a.r ? a.r.id : null, features: Q.n,
-      dots: Float32Array.from({ length: Q.n * 2 }, (_, i) => toSrc(Q.xy[i & ~1], Q.xy[i | 1])[i & 1]), hits: (a.hit || []).map(qi => toSrc(Q.xy[2 * qi], Q.xy[2 * qi + 1])), ms: Math.round(performance.now() - t0), steps: { read: Math.round(t1 - t0), prep: Math.round(t2 - t1), orb: Math.round(t3 - t2), match: Math.round(performance.now() - t3) } };
+      dots: Float32Array.from({ length: Q.n * 2 }, (_, i) => toSrc(Q.xy[i & ~1], Q.xy[i | 1])[i & 1]), hits: (a.hit || []).map(qi => toSrc(Q.xy[2 * qi], Q.xy[2 * qi + 1])), shape: a.shape || null, ms: Math.round(performance.now() - t0), steps: { read: Math.round(t1 - t0), prep: Math.round(t2 - t1), orb: Math.round(t3 - t2), match: Math.round(performance.now() - t3) } };
   }
 
   window.SB = window.SB || {};

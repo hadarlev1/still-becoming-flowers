@@ -5,28 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Still Becoming · the field</title>
 <!-- R16s (Hadar 2026-12-29): from a flower on the phone, the field: every flower whose drawing was registered (registry.json
-     beside this page: anonymous ids and links only), side by side at eye level. Touch one to watch it grow with its own
-     music, as one's own flower opens. Only flowers whose people agreed to share are in the registry; nothing personal is shown.
-     Not here (yet): the field's collective piece; on the phone each flower plays only its own. -->
+     beside this page: anonymous ids and links only), side by side at eye level, roots under the ground.
+     R16v (Hadar 2026-12-29 22:49, "the field must be much better"): the flowers grow in one after another (stems up from the
+     soil, roots down), the row settles on one flower at a time, which comes forward with its number and its short story;
+     touching it opens it large, where the others wait to either side. Only flowers whose people agreed to share are in the
+     registry; nothing personal is shown. Not here (yet): the field's collective piece; on the phone each flower plays only its own. -->
+<link rel="stylesheet" href="phone.css?v=r16v">
 <style>
-:root{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:#000;color:#e9e6df;font:15px/1.5 "Newsreader",Georgia,serif;overflow:hidden}
-#v{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
-#t{position:fixed;left:0;right:0;top:0;padding:calc(18px + env(safe-area-inset-top)) 22px 30px;background:linear-gradient(#000 40%,transparent);pointer-events:none}
-#t h1{font-weight:400;font-size:22px;line-height:1.15;margin:0 0 6px}
-#t p{margin:0;color:#b4b0a6;font-size:14px;max-width:30em;text-wrap:pretty}
-#back{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));inset-inline-start:18px;font:inherit;font-size:14px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #3a3833;background:rgba(0,0,0,.6);color:#e9e6df;cursor:pointer}
-#msg{position:fixed;inset:0;display:grid;place-items:center;color:#a9a59c;padding:24px;text-align:center}
-[hidden]{display:none!important}
+#v{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#top{position:fixed;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top)) 16px 30px;display:flex;align-items:center;gap:8px;background:linear-gradient(#000 45%,transparent);z-index:3}
+#top .sp{flex:1}
+#intro{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));padding:0 22px;pointer-events:none;transition:opacity .8s;z-index:2}
+#intro h1{font:italic 300 34px/1 var(--serif);letter-spacing:-.015em;margin:0 0 8px}
+#intro p{margin:0;color:#bdb8ae;font-size:15px;max-width:26em;text-wrap:pretty}
+#foc{position:fixed;left:0;right:0;bottom:0;padding:0 22px calc(18px + env(safe-area-inset-bottom));pointer-events:none;z-index:2}
+#foc .row{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+#foc p{margin:0;font-size:15px;line-height:1.45;color:#d6d1c7;max-width:30em;min-height:4.35em;text-wrap:pretty;transition:opacity .35s,transform .35s}
+#foc p.out{opacity:0;transform:translateY(5px)}
+#open{pointer-events:auto;margin-top:12px}
+#msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);padding:24px;text-align:center}
 #c,#tl{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s;z-index:9}
+#veil.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#foc p,#veil,#intro{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="v"></canvas>
-<div id="t"><h1 id="h"></h1><p id="b"></p></div>
+<canvas id="v" aria-label=""></canvas>
+<header id="top"><a class="mark" id="home">still becoming</a><span class="sp"></span><span class="mono" id="cnt"></span></header>
+<div id="intro"><h1 id="h"></h1><p id="b"></p></div>
+<section id="foc" hidden><div class="row"><span class="mono" id="num"></span></div><p id="st"></p><button id="open" class="pill" type="button"></button></section>
 <div id="msg">…</div>
-<button id="back" type="button" hidden></button>
+<div id="veil"></div>
 <canvas id="c"></canvas><canvas id="tl"></canvas>
 <script src="js/core.js"></script>
 <script src="js/voice-analysis.js"></script>
@@ -44,62 +54,101 @@ html,body{margin:0;height:100%;background:#000;color:#e9e6df;font:15px/1.5 "News
 <script src="js/sb-mapping.js"></script>
 <script src="js/sb-morph.js?v=r16s"></script>
 <script src="js/sb-flowercode.js?v=r14h"></script>
+<script src="js/sb-story.js?v=r16v"></script>
+<script src="js/sb-phone.js?v=r16v"></script>
 <script>
 {
-  const he = /^he\b/.test(navigator.language || '');
-  const T = he ? { h: 'השדה', b: 'כל פרח כאן גדל משיחה עם אדם אחד. געו בפרח כדי לראות אותו גדל עם המוזיקה שלו.', back: 'חזרה', none: 'עוד אין פרחים בשדה.', err: 'השדה לא נטען.' }
-    : { h: 'The field', b: 'Each flower here grew from one person’s conversation. Touch a flower to watch it grow with its own music.', back: 'Back', none: 'No flowers in the field yet.', err: 'The field could not load.' };
-  if (he) document.documentElement.dir = 'rtl', document.documentElement.lang = 'he';
+  const P0 = SB.phone, he = P0.he;
+  const T = he ? { h: 'השדה', b: 'כל פרח כאן גדל משיחה עם אדם אחד. אפשר להחליק לאורך השורה, ולגעת בפרח כדי לפתוח אותו.', open: 'לפתוח את הפרח', none: 'עוד אין פרחים בשדה.', err: 'השדה לא נטען.', num: (i, n) => 'פרח ' + i + ' מתוך ' + n, cnt: n => n + ' פרחים' }
+    : { h: 'The field', b: 'Each flower here grew from one person’s conversation. Slide along the row, and touch a flower to open it.', open: 'Open the flower', none: 'No flowers in the field yet.', err: 'The field could not load.', num: (i, n) => 'Flower ' + String(i).padStart(2, '0') + ' / ' + String(n).padStart(2, '0'), cnt: n => n + ' flowers' };
+  if (he) { document.documentElement.dir = 'rtl'; document.documentElement.lang = 'he'; }
   const $ = i => document.getElementById(i), cv = $('v'), ctx = cv.getContext('2d');
-  $('h').textContent = T.h; $('b').textContent = T.b; $('back').textContent = T.back;
-  const SET = (/^[a-z0-9-]{1,24}$/.exec(new URLSearchParams(location.search).get('set') || '') || [''])[0], SETDIR = SET ? SET + '/' : '', SETQ = SET ? '&set=' + SET : '';   /* a named set of flowers kept in its own folder (the fictional test set: scan-test) */
-  if (history.length > 1) { $('back').hidden = false; $('back').onclick = () => history.back(); }
-  function grow(f) {
-    const r4 = (SB.mapping && SB.mapping.choice('acoustics-roots') === 'frame-growth') ? null : (f.rootF ? (() => { const rec = rootsRecord(f.rootF, 'participant recording', ''); return { imported: rec.imported }; })() : null);
-    const imp = r4 ? r4.imported : null, { G } = makeIdentity(f.arch, f.seed, f.voice, f.mode, imp);
-    const PM = SB.morph && SB.morph.forIdentity ? SB.morph.forIdentity(G, f.voice, imp, f.newForm != null ? f.newForm : .5) : null, P = PM || build(G, f.voice, imp);
-    stretchDevelopment(P, f.age); genUnits(P, 1); const res = resolve(P, f.events, app.mapping); return { P, res };
-  }
-  let dpr = 1, W = 0, H = 0, tiles = [], scroll = 0, vel = 0, tw = 0;
-  const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cv.width = Math.round(innerWidth * dpr); H = cv.height = Math.round(innerHeight * dpr); tw = Math.round(Math.min(W * .62, H * .42)); };
+  $('h').textContent = T.h; $('b').textContent = T.b; $('open').textContent = T.open;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let dpr = 1, W = 0, H = 0, tw = 0, th = 0, base = 0;
+  const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cv.width = Math.round(innerWidth * dpr); H = cv.height = Math.round(innerHeight * dpr); tw = Math.round(Math.min(W * .56, H * .4)); th = Math.round(H * .78); base = H * .6; };
   fit();
-  /* each flower drawn once, at its age now, into its own tile; the row then moves and sways without redrawing the points */
-  function tile(link) {
-    const code = link.replace(/^.*#/, ''); const f = SB.flowerCode.decode(code);
-    const { P, res } = withSnapshot(f.snap, () => grow(f)), S = devStates(P, res, f.age, f.snap);
-    const c = document.createElement('canvas'); c.width = Math.round(tw * 1.8); c.height = Math.round(H * .9); const R = new Raster(c.getContext('2d'));
-    const C = makeCam({ x: 0, y: 0, w: c.width, h: c.height }, P, { zoom: 1, yaw: .4 + (f.seed % 7) * .3, pitch: .06, panx: 0, pany: 0 });
-    R.clear([0, 0, 0]); drawPlant(P, S, C, R, { mode: 'single', us: 1.1, dens: 1 }); R.put();
-    return { c, link, ph: (f.seed % 100) / 16, g: C.oy + C.cy * C.scale };   // g: where the soil line falls in the tile
+  /* each flower drawn once, grown to its age now, into its own tile (stem above the soil line g, roots below) */
+  let tiles = [];
+  function tile(code, i) {
+    const s = P0.still(code, Math.round(tw * 1.7), th, { yaw: .4 + (i % 7) * .45, zoom: 1, hk: .92 });
+    return { c: s.c, code, g: s.g, ph: i * 1.7, story: P0.story(s.f), t0: 0 };
   }
-  async function load() {
-    const J = await (await fetch(SETDIR + 'registry.json', { cache: 'no-store' })).json();
-    const links = (J.refs || []).map(r => r.meta && r.meta.link).filter(l => l && /^[\w.-]+\.html#[\w~.-]+$/.test(l));
-    if (!links.length) { $('msg').textContent = T.none; return; }
-    $('msg').remove();
-    for (const l of links) { try { tiles.push(tile(l)); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, 0)); }
+  /* the row: one flower at the centre at a time; between them the row glides and settles */
+  let pos = 0, target = 0, drag = null, focus = -1, opening = false;
+  const gap = () => tw * .86, last_ = () => tiles.length - 1, clampI = i => Math.max(0, Math.min(last_(), i));
+  const xOf = i => W / 2 + (i - pos) * gap() * (he ? -1 : 1);
+  function setFocus(i) {
+    if (i === focus) return; focus = i; const t = tiles[i]; if (!t) return;
+    const p = $('st'); p.classList.add('out');
+    setTimeout(() => { $('num').textContent = T.num(i + 1, tiles.length); p.textContent = t.story; p.classList.remove('out'); }, 180);
   }
-  // drag along the row; a touch that does not move opens that flower
-  let p0 = null;
-  cv.addEventListener('pointerdown', e => { p0 = { x: e.clientX, s: scroll, t: performance.now(), moved: 0 }; cv.setPointerCapture(e.pointerId); vel = 0; });
-  cv.addEventListener('pointermove', e => { if (!p0) return; const dx = (e.clientX - p0.x) * dpr; p0.moved = Math.max(p0.moved, Math.abs(dx)); const ns = p0.s - (he ? -dx : dx); vel = ns - scroll; scroll = ns; });
-  cv.addEventListener('pointerup', e => { if (p0 && p0.moved < 8 * dpr) { const x = e.clientX * dpr, i = hit(x); if (i != null) location.href = tiles[i].link.replace('.html#', '.html?from=field' + SETQ + '#'); } p0 = null; });
-  cv.addEventListener('wheel', e => { e.preventDefault(); scroll += (e.deltaX || e.deltaY) * dpr; }, { passive: false });
-  const gap = () => tw * .78, x0 = () => W / 2 - tw / 2;
-  const posOf = i => { const x = x0() + i * gap() - scroll; return he ? W - x - tw : x; };
-  const hit = x => { for (let i = 0; i < tiles.length; i++) { const p = posOf(i); if (x > p + tw * .15 && x < p + tw * .85) return i; } return null; };
+  cv.addEventListener('pointerdown', e => { const n = performance.now(); drag = { x: e.clientX, p: pos, moved: 0, lx: e.clientX, lt: n, v: 0 }; target = null; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const dx = (e.clientX - drag.x) * dpr; drag.moved = Math.max(drag.moved, Math.abs(dx));
+    let p = drag.p - dx / gap() * (he ? -1 : 1); const max = last_(); if (p < 0) p *= .35; if (p > max) p = max + (p - max) * .35; pos = p;
+    const now = performance.now(); drag.v = -(e.clientX - drag.lx) * dpr / gap() * (he ? -1 : 1) / Math.max(1, now - drag.lt) * 16; drag.lx = e.clientX; drag.lt = now; });
+  cv.addEventListener('pointerup', e => {
+    if (!drag) return; const d = drag; drag = null;
+    if (d.moved < 8 * dpr) { target = clampI(Math.round(pos)); const i = hit(e.clientX * dpr); if (i == null) return; if (i === Math.round(pos)) open(i); else target = i; return; }
+    target = clampI(Math.round(pos + d.v * 7));
+  });
+  cv.addEventListener('pointercancel', () => { drag = null; target = clampI(Math.round(pos)); });
+  let wt = 0; cv.addEventListener('wheel', e => { e.preventDefault(); target = null; pos = Math.max(-.3, Math.min(last_() + .3, pos + (e.deltaX || e.deltaY) / 300 * (he ? -1 : 1))); clearTimeout(wt); wt = setTimeout(() => target = clampI(Math.round(pos)), 140); }, { passive: false });
+  addEventListener('keydown', e => { const s = he ? -1 : 1; if (e.key === 'ArrowRight') target = clampI(Math.round(pos) + s); if (e.key === 'ArrowLeft') target = clampI(Math.round(pos) - s); if (e.key === 'Enter') open(Math.round(pos)); });
+  const hit = x => { let best = null, bd = 1e9; tiles.forEach((t, i) => { const d = Math.abs(x - xOf(i)); if (d < tw * .45 && d < bd) { bd = d; best = i; } }); return best; };
+  $('open').addEventListener('click', () => open(Math.round(pos)));
+  function open(i) { const t = tiles[i]; if (!t || opening) return; target = i; opening = true; $('veil').classList.add('on');
+    setTimeout(() => { location.href = 'flower.html?from=field' + P0.SETQ + '#' + t.code; }, 520); }
+  addEventListener('pageshow', e => { if (e.persisted) { opening = false; $('veil').classList.remove('on'); } });
+
+  /* ground points: three depths that slide at different speeds as the row moves */
+  const ground = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 700; k++) ground.push({ x: r(), d: r(), y: r() }); }
+  let last = performance.now();
   function frame(now) {
-    if (!p0) { scroll += vel; vel *= .92; }
-    const max = Math.max(0, (tiles.length - 1) * gap()); if (scroll < 0) scroll += (0 - scroll) * .15; if (scroll > max) scroll += (max - scroll) * .15;
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!drag && target != null) { const f = still ? 1 : 1 - Math.exp(-dt * 7.5); pos += (target - pos) * f; if (Math.abs(target - pos) < .0005) pos = target; }
+    if (tiles.length) setFocus(clampI(Math.round(pos)));
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    for (const g of ground) { const sp = .25 + g.d * .75, span = W * 1.6, x = ((g.x * span - pos * gap() * sp * (he ? -1 : 1)) % span + span) % span - W * .3, y = base + (g.y - .3) * H * .022 * (1 + g.d);
+      ctx.fillStyle = `rgba(233,230,223,${(.04 + g.d * .12).toFixed(3)})`; const z = dpr * (.6 + g.d * .7); ctx.fillRect(x, y, z, z); }
     ctx.globalCompositeOperation = 'lighter';
-    tiles.forEach((t, i) => { const x = posOf(i); if (x - tw > W || x + 2 * tw < 0) return; const base = H * .7, a = Math.sin(now / 2400 + t.ph) * .012;
-      ctx.save(); ctx.translate(x + tw / 2, base); ctx.rotate(a); ctx.drawImage(t.c, -t.c.width / 2, -t.g); ctx.restore(); });
-    // the ground: a faint line of points at eye level
-    ctx.fillStyle = 'rgba(233,230,223,.16)'; for (let x = (-scroll % (6 * dpr)); x < W; x += 6 * dpr) ctx.fillRect(x, H * .7 - (1 + ((x * 7.13) % 3)) * dpr * .6, dpr, dpr);
-    ctx.globalCompositeOperation = 'source-over';
+    tiles.forEach((t, i) => {
+      const x = xOf(i); if (!t.g || x < -tw * 1.2 || x > W + tw * 1.2) return;
+      const d = Math.min(1, Math.abs(i - pos)), sc = 1 - .3 * d, al = 1 - .58 * d;
+      const k = still ? 1 : Math.min(1, Math.max(0, (now - t.t0) / 1500)), e = 1 - (1 - k) ** 3;   // growing in
+      if (!e) return;
+      const sway = still ? 0 : Math.sin(now / 2600 + t.ph) * .01 * (1 - d * .5);
+      ctx.save(); ctx.globalAlpha = al * (.3 + .7 * e); ctx.translate(x, base); ctx.scale(sc, sc);
+      const up = t.g * e, dn = (t.c.height - t.g) * Math.max(0, e * 1.2 - .2);
+      ctx.save(); ctx.rotate(sway); ctx.beginPath(); ctx.rect(-t.c.width / 2, -up, t.c.width, up); ctx.clip(); ctx.drawImage(t.c, -t.c.width / 2, -t.g); ctx.restore();   // stem up from the soil
+      if (dn > 0) { ctx.save(); ctx.beginPath(); ctx.rect(-t.c.width / 2, 0, t.c.width, dn); ctx.clip(); ctx.drawImage(t.c, -t.c.width / 2, -t.g); ctx.restore(); }   // roots down, a little after
+      ctx.restore();
+    });
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    // the roots sink into the dark below, so the words stay readable
+    const y0 = base + H * .1, gr = ctx.createLinearGradient(0, y0, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.6, 'rgba(0,0,0,.82)'); gr.addColorStop(1, '#000'); ctx.fillStyle = gr; ctx.fillRect(0, y0, W, H - y0);
     requestAnimationFrame(frame);
   }
+
+  async function load() {
+    const codes = await P0.list();
+    if (!codes.length) { $('msg').textContent = T.none; return; }
+    $('msg').remove(); $('cnt').textContent = T.cnt(codes.length);
+    const from = (location.hash || '').slice(1), at = Math.max(0, codes.indexOf(from));   // back from a flower: start at it
+    pos = target = at; $('foc').hidden = false;
+    tiles = codes.map(code => ({ c: null, code, g: 0, ph: 0, story: '', t0: 0 }));
+    const order = codes.map((_, k) => k).sort((a, b) => Math.abs(a - at) - Math.abs(b - at));   // nearest first: the screen fills from the middle
+    const t0 = performance.now() + 150;
+    for (let n = 0; n < order.length; n++) {
+      const j = order[n];
+      try { const t = tile(codes[j], j); t.t0 = Math.max(performance.now(), t0 + n * 260); tiles[j] = t; } catch (e) { console.warn(e); }
+      if (j === at) focus = -1;
+      await new Promise(r => setTimeout(r, 0));
+    }
+    setTimeout(() => { $('intro').style.opacity = 0; }, 4800);
+  }
+  $('home').href = 'scan.html' + (P0.SET ? '?set=' + P0.SET : '');
   addEventListener('resize', () => { fit(); });
   load().catch(e => { console.error(e); $('msg').textContent = T.err; });
   requestAnimationFrame(frame);
